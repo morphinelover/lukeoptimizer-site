@@ -436,7 +436,7 @@
   fetchJson(root + 'atualizacao.json').then(M.validUpdate).then(info => {
     if (!info) return;
     all('[data-published-version]').forEach(label => { label.textContent = info.version; });
-    all('[data-release-download]').forEach(link => { link.href = info.url; });
+    if (info.url) all('[data-release-download]').forEach(link => { link.href = info.url; });
     all('[data-release-sha]').forEach(code => { code.textContent = info.sha256; });
     all('[data-release-sha-row]').forEach(row => { row.hidden = false; });
   }).catch(() => { /* The static 9.2.0 link and label remain available. */ });
@@ -475,10 +475,7 @@
             .filter(line => line && line !== 'LukeOptimizer ' + version.version).slice(0, 40)
             .forEach(line => ul.append(el('li', '', line)));
           article.append(heading, ul);
-          if (isCurrent && version.url) {
-            const download = el('a', 'button button-primary', T('Baixar versão ', 'Download version ') + version.version);
-            download.href = version.url; article.append(download);
-          }
+          // The paid edition is downloaded from the order page after payment, not from here.
           return article;
         });
         news.replaceChildren(...entries);

@@ -70,14 +70,14 @@
     return null;
   }
   // atualizacao.json is the signed update notice the app reads. The site only uses
-  // its readable copy ("leia") to show the version, the link and the SHA256; the app
-  // checks the signature itself before offering anything.
+  // its readable copy ("leia") to show the version and the SHA256; the app checks the
+  // signature itself before offering anything. The paid exe is served by the license
+  // server only (after payment), so its address is not a site link: url is then null.
   function validUpdate(data) {
     var info = data && data.formato === 'luke-atualizacao' ? data.leia : null;
     if (!info || typeof info.versao !== 'string' || !/^\d{1,4}(?:\.\d{1,4}){1,3}$/.test(info.versao)) return null;
-    var url = downloadUrl(info.url);
-    if (!url || typeof info.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(info.sha256)) return null;
-    return { version: info.versao, url: url, sha256: info.sha256 };
+    if (typeof info.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(info.sha256)) return null;
+    return { version: info.versao, url: downloadUrl(info.url), sha256: info.sha256 };
   }
   // Consulta do estado de UMA doação por vez (O-02). Regras:
   //  - cada sessão (start) recebe um número de geração; parar ou começar outra sessão avança o
