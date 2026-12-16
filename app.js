@@ -217,6 +217,195 @@
     });
   });
 
+  // Doação por Pix (MisticPay) de R$ 2 a R$ 50. Quem gera o Pix é o servidor de doação
+  // (servidor-doacao/worker.js, na Cloudflare), que guarda a chave da MisticPay; o site manda
+  // só valor, nome e CPF e mostra o QR. Sem o endereço em data-doacao-api, a seção fica escondida.
+  const pixCode = doc.getElementById('pix-code');
+  if (pixCode) pixCode.addEventListener('focus', () => pixCode.select());
+  const donate = $('#apoiar');
+  const donateApi = donate ? (donate.dataset.doacaoApi || '').trim().replace(/\/+$/, '') : '';
+  const money = new Intl.NumberFormat(lang, { style: 'currency', currency: 'BRL' });
+  const cpfDigits = value => String(value || '').replace(/\D/g, '');
+  const cpfOk = cpf => {
+    if (!/^\d{11}$/.test(cpf) || /^(\d)\1{10}$/.test(cpf)) return false;
+    const digit = n => { let sum = 0; for (let i = 0; i < n; i++) sum += Number(cpf[i]) * (n + 1 - i); const rest = (sum * 10) % 11; return rest === 10 ? 0 : rest; };
+    return digit(9) === Number(cpf[9]) && digit(10) === Number(cpf[10]);
+  };
+  if (donate && /^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(donateApi) && typeof window.fetch === 'function') {
+    donate.hidden = false;
+    all('[data-pix-link]').forEach(link => { link.hidden = false; });
+    const form = $('#donate-form');
+    const range = $('#pix-range');
+    const submit = $('#donate-submit');
+    const result = $('#donate-result');
+    const error = $('#donate-error');
+    const qrBox = $('#donate-qr-box');
+    const qr = $('#pix-qr');
+    const nameInput = $('#donate-name');
+    const cpfInput = $('#donate-cpf');
+    let amount = 10, busy = false;
+    const setAmount = value => {
+      amount = Math.min(50, Math.max(2, Math.round(Number(value)) || 10));
+      const label = money.format(amount);
+      setText('pix-value', label);
+      range.value = String(amount);
+      range.setAttribute('aria-valuetext', label);
+      submit.textContent = T('Gerar Pix de ', 'Create ') + label + T('', ' Pix');
+      all('[data-pix-value]').forEach(button => button.setAttribute('aria-pressed', String(Number(button.dataset.pixValue) === amount)));
+    };
+    const showError = text => { error.textContent = text; error.hidden = !text; };
+    // O-02: a consulta do pagamento é do modelo (LukeModel.donationPoller): em sequência e com
+    // número de geração. Antes era um setInterval: a resposta lenta de um Pix antigo podia parar a
+    // consulta do Pix novo e pôr a confirmação errada na tela, e duas consultas podiam se sobrepor.
+    let poller = null;
+    const stopPoll = () => { if (poller) poller.stop(); };
+    // Depois de confirmado, o código e o botão de copiar saem da tela: não há mais o que pagar.
+    const showPayment = visible => {
+      pixCode.hidden = !visible;
+      all('label[for="pix-code"], [data-copy-pix]').forEach(element => { element.hidden = !visible || (element.matches('[data-copy-pix]') && !(navigator.clipboard && window.isSecureContext)); });
+    };
+    range.addEventListener('input', () => setAmount(range.value));
+    nameInput.addEventListener('input', () => showError(''));
+    all('[data-pix-value]').forEach(button => button.addEventListener('click', () => setAmount(button.dataset.pixValue)));
+    cpfInput.addEventListener('input', () => {
+      showError('');
+      const digits = cpfDigits(cpfInput.value).slice(0, 11);
+      cpfInput.value = digits.replace(/^(\d{3})(\d)/, '$1.$2').replace(/^(\d{3})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d{1,2})$/, '.$1-$2');
+    });
+    // A promessa devolvida tem .abort(), para a consulta em andamento poder ser cancelada.
+    const request = (path, options) => {
+      const controller = typeof AbortController === 'function' ? new AbortController() : null;
+      const timer = window.setTimeout(() => { if (controller) controller.abort(); }, 15000);
+      const answer = (async () => {
+        try {
+          const response = await window.fetch(donateApi + path, { credentials: 'omit', cache: 'no-store', ...(options || {}), ...(controller ? { signal: controller.signal } : {}) });
+          let data = null;
+          try { data = await response.json(); } catch { data = null; }
+          return { status: response.status, data };
+        } finally { window.clearTimeout(timer); }
+      })();
+      answer.abort = () => { if (controller) controller.abort(); };
+      return answer;
+    };
+    poller = M.donationPoller({
+      interval: 5000,
+      limit: 20 * 60 * 1000,
+      now: () => Date.now(),
+      schedule: (fn, ms) => window.setTimeout(fn, ms),
+      cancel: id => window.clearTimeout(id),
+      // O token de consulta veio na criação: o servidor só responde por uma doação que ele criou.
+      check: session => {
+        const pending = request('/doar/' + session.id + '?c=' + encodeURIComponent(session.token));
+        const state = pending.then(check => check.data && check.data.estado);
+        state.abort = pending.abort;
+        return state;
+      },
+      onTimeout: () => setText('donate-status', T('Ainda não vimos o pagamento. Se você já pagou, está tudo certo: obrigado!', 'We have not seen the payment yet. If you already paid, all is well: thank you!')),
+      onFinal: (session, state) => {
+        if (state === 'COMPLETO') {
+          qrBox.hidden = true;
+          showPayment(false);
+          setText('donate-status', T('Obrigado pelo apoio! Sua doação foi confirmada.', 'Thank you for your support! Your donation was confirmed.'));
+        } else setText('donate-status', T('Este Pix foi cancelado ou expirou. Você pode gerar outro.', 'This Pix was cancelled or expired. You can create another one.'));
+      }
+    });
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (busy) return;
+      const name = nameInput.value.replace(/\s+/g, ' ').trim();
+      const cpf = cpfDigits(cpfInput.value);
+      if (name.length < 3) { showError(T('Escreva seu nome como está no banco.', 'Enter your name as registered at your bank.')); nameInput.focus(); return; }
+      if (!cpfOk(cpf)) { showError(T('Confira o CPF: ele não parece válido.', 'Check the CPF: it does not look valid.')); cpfInput.focus(); return; }
+      showError('');
+      busy = true; submit.disabled = true;
+      const label = submit.textContent;
+      submit.textContent = T('Gerando o Pix…', 'Creating the Pix…');
+      try {
+        const answer = await request('/doar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ valor: amount, nome: name, cpf }) });
+        const data = answer.data || {};
+        if (answer.status !== 200 || typeof data.pix !== 'string' || !data.pix.startsWith('000201') || !/^[0-9a-f-]{36}$/.test(data.id || '') || !/^[0-9a-z]{1,12}\.[A-Za-z0-9_-]{43}$/.test(data.consulta || '')) {
+          const reasons = {
+            cpf: T('Confira o CPF: ele não parece válido.', 'Check the CPF: it does not look valid.'),
+            nome: T('Escreva seu nome como está no banco.', 'Enter your name as registered at your bank.'),
+            limite: T('Muitas tentativas seguidas. Espere alguns minutos e tente de novo.', 'Too many attempts. Wait a few minutes and try again.')
+          };
+          showError(reasons[data.erro] || T('Não foi possível gerar o Pix agora. Tente de novo em alguns minutos.', 'The Pix could not be created right now. Try again in a few minutes.'));
+          return;
+        }
+        pixCode.value = data.pix;
+        const validQr = typeof data.qr === 'string' && /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(data.qr);
+        qrBox.hidden = !validQr;
+        if (validQr) { qr.src = data.qr; qr.alt = T('QR code do Pix de ', 'Pix QR code for ') + money.format(amount); }
+        setText('donate-paid-value', money.format(amount));
+        setText('donate-status', T('Aguardando o pagamento… esta tela atualiza sozinha.', 'Waiting for payment… this screen updates by itself.'));
+        showPayment(true);
+        form.hidden = true; result.hidden = false;
+        result.scrollIntoView({ block: 'nearest' });
+        poller.start({ id: data.id, token: data.consulta });
+      } catch {
+        showError(T('Não foi possível gerar o Pix agora. Tente de novo em alguns minutos.', 'The Pix could not be created right now. Try again in a few minutes.'));
+      } finally {
+        busy = false; submit.disabled = false;
+        if (submit.textContent === T('Gerando o Pix…', 'Creating the Pix…')) submit.textContent = label;
+      }
+    });
+    $('#donate-again').addEventListener('click', () => {
+      stopPoll();
+      result.hidden = true; form.hidden = false;
+      pixCode.value = ''; qr.removeAttribute('src');
+      setAmount(amount);
+      nameInput.focus();
+    });
+    setAmount(10);
+
+    // Aviso antes de baixar: pergunta uma vez por navegador se a pessoa quer ajudar o projeto.
+    // Os dois botões baixam o app; fechar o aviso não baixa, e o próximo clique baixa direto.
+    const prompt = $('#donate-dialog');
+    const seenKey = 'luke-aviso-doacao';
+    let seenNow = false, pendingUrl = '';
+    const seen = () => { if (seenNow) return true; try { return window.localStorage.getItem(seenKey) === '1'; } catch { return false; } };
+    const markSeen = () => { seenNow = true; try { window.localStorage.setItem(seenKey, '1'); } catch { /* Sem armazenamento: vale só nesta visita. */ } };
+    if (prompt && typeof prompt.showModal === 'function') {
+      all('[data-release-download]').forEach(link => link.addEventListener('click', event => {
+        if (seen() || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        pendingUrl = link.href;
+        markSeen();
+        openDialog(prompt, link);
+      }));
+      all('[data-download-choice]').forEach(button => button.addEventListener('click', () => {
+        const url = pendingUrl;
+        pendingUrl = '';
+        if (button.dataset.downloadChoice === 'ajudar') {
+          // Roda depois do fechamento comum (que devolve o foco ao botão de baixar).
+          prompt.addEventListener('close', () => {
+            donate.scrollIntoView({ block: 'start' });
+            nameInput.focus({ preventScroll: true });
+          }, { once: true });
+        }
+        prompt.close();
+        if (url) window.location.href = url;
+      }));
+    }
+  }
+  all('[data-copy-pix]').forEach(button => {
+    if (!pixCode || !navigator.clipboard || !window.isSecureContext) return;
+    button.hidden = false;
+    const label = button.textContent;
+    let timer;
+    button.addEventListener('click', () => {
+      const done = text => {
+        button.textContent = text;
+        setText('pix-status', text);
+        window.clearTimeout(timer);
+        timer = window.setTimeout(() => { button.textContent = label; }, 2500);
+      };
+      navigator.clipboard.writeText(pixCode.value.trim())
+        .then(() => done(T('Código Pix copiado', 'Pix code copied')))
+        .catch(() => { pixCode.focus(); done(T('Selecionado: copie com Ctrl+C', 'Selected: copy with Ctrl+C')); });
+    });
+  });
+
   async function fetchJson(url) {
     if (typeof window.fetch !== 'function') throw new Error('Fetch unavailable');
     const controller = typeof AbortController === 'function' ? new AbortController() : null;
@@ -250,7 +439,7 @@
     all('[data-release-download]').forEach(link => { link.href = info.url; });
     all('[data-release-sha]').forEach(code => { code.textContent = info.sha256; });
     all('[data-release-sha-row]').forEach(row => { row.hidden = false; });
-  }).catch(() => { /* The static 9.0.0 link and label remain available. */ });
+  }).catch(() => { /* The static 9.2.0 link and label remain available. */ });
 
   const news = $('#news-list');
   const newsRetry = $('#news-retry');

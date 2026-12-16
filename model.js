@@ -79,10 +79,54 @@
     if (!url || typeof info.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(info.sha256)) return null;
     return { version: info.versao, url: url, sha256: info.sha256 };
   }
+  // Consulta do estado de UMA doação por vez (O-02). Regras:
+  //  - cada sessão (start) recebe um número de geração; parar ou começar outra sessão avança o
+  //    número, e qualquer resposta de uma geração antiga é descartada, sem tocar na tela nova;
+  //  - as consultas são em sequência: a próxima só é marcada depois que a anterior terminou
+  //    (nunca duas ao mesmo tempo, mesmo que uma resposta demore mais que o intervalo);
+  //  - parar cancela o pedido em andamento, quando o pedido sabe ser cancelado.
+  // options: check(session) → Promise<estado> (pode ter .abort()), schedule(fn, ms) → id,
+  // cancel(id), now(), interval, limit, onFinal(session, estado), onTimeout(session).
+  function donationPoller(options) {
+    var generation = 0, timer = null, pending = null, running = false;
+    function stop() {
+      generation += 1; running = false;
+      if (timer !== null) { options.cancel(timer); timer = null; }
+      if (pending && typeof pending.abort === 'function') { try { pending.abort(); } catch (error) { /* já terminou */ } }
+      pending = null;
+    }
+    function start(session) {
+      stop();
+      var mine = generation, started = options.now();
+      running = true;
+      function later() { timer = options.schedule(run, options.interval); }
+      function run() {
+        timer = null;
+        if (mine !== generation) return;
+        if (options.now() - started > options.limit) { generation += 1; running = false; options.onTimeout(session); return; }
+        var request = options.check(session);
+        pending = request;
+        request.then(function (state) {
+          if (mine !== generation) return;
+          pending = null;
+          if (state === 'COMPLETO' || state === 'FALHA' || state === 'CANCELADO') { generation += 1; running = false; options.onFinal(session, state); return; }
+          later();
+        }, function () {
+          if (mine !== generation) return;
+          pending = null; later();
+        });
+      }
+      later();
+      return mine;
+    }
+    return { start: start, stop: stop, running: function () { return running; }, busy: function () { return pending !== null; } };
+  }
+
   return Object.freeze({
     nextIndex: nextIndex,
     validNews: validNews,
     latest: latest,
-    validUpdate: validUpdate
+    validUpdate: validUpdate,
+    donationPoller: donationPoller
   });
 }));
