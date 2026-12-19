@@ -47,21 +47,6 @@
     else if (media.addListener) media.addListener(() => setMenu(false));
     setMenu(false);
   }
-  const header = $('#site-header');
-  if (header && window.requestAnimationFrame) {
-    let pending = false;
-    const updateProgress = () => {
-      const max = doc.documentElement.scrollHeight - window.innerHeight;
-      header.style.setProperty('--progress', String(max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0));
-      pending = false;
-    };
-    const schedule = () => { if (!pending) { pending = true; window.requestAnimationFrame(updateProgress); } };
-    window.addEventListener('scroll', schedule, { passive: true });
-    window.addEventListener('resize', schedule);
-    window.addEventListener('load', schedule);
-    updateProgress();
-  }
-
   const image = $('#hero-image');
   const tabs = all('[data-shot]');
   let shotRequest = 0;
@@ -119,73 +104,34 @@
       tab.focus({ preventScroll: true });
     });
   });
-  const gameDetails = {
-    cs2: T('CS2: perfis e autoexec, com backup antes das alterações.', 'CS2: profiles and autoexec, with a backup before changes.'),
-    valorant: T('VALORANT: organize a preparação do Windows e acompanhe as métricas disponíveis.', 'VALORANT: organize Windows preparation and follow available metrics.'),
-    fortnite: T('Fortnite: prepare seu perfil e compare as medições compatíveis entre sessões.', 'Fortnite: prepare your profile and compare supported measurements between sessions.')
-  };
-  const gameButtons = all('[data-game]');
-  gameButtons.forEach(button => {
-    button.disabled = false;
-    button.addEventListener('click', () => {
-      if (!Object.prototype.hasOwnProperty.call(gameDetails, button.dataset.game)) return;
-      gameButtons.forEach(other => other.setAttribute('aria-pressed', String(other === button)));
-      setText('game-detail', gameDetails[button.dataset.game]);
+  // Botões que acompanham a rolagem: a barra de compra do celular (o CSS só a mostra até 800 px)
+  // aparece quando nenhum ponto de compra está à vista (os botões do topo, o cartão de preço e o
+  // fecho), e o botão flutuante do WhatsApp (só no computador) quando nenhum outro botão do
+  // WhatsApp está à vista. Sem esses pontos (página de novidades), ficam sempre à vista. Sem
+  // IntersectionObserver, a barra não aparece e o botão flutuante fica sempre à vista.
+  function watchSpots(selector, onChange) {
+    const spots = all(selector);
+    if (!spots.length) { onChange(true); return; }
+    const inView = new Set();
+    const observer = new window.IntersectionObserver(entries => {
+      entries.forEach(entry => { if (entry.isIntersecting) inView.add(entry.target); else inView.delete(entry.target); });
+      onChange(inView.size === 0);
     });
-  });
-
-  const flowButtons = all('[data-step]');
-  let flowRequest = 0;
-  function selectStep(button) {
-    if (!flowButtons.includes(button)) return;
-    const ticket = ++flowRequest;
-    const panel = $('#flow-panel');
-    const flowImage = $('#flow-image');
-    if (!flowImage) return;
-    if (panel) panel.setAttribute('aria-busy', 'true');
-    const install = () => {
-      if (ticket !== flowRequest) return;
-      flowButtons.forEach(other => {
-        const active = other === button;
-        other.setAttribute('aria-selected', String(active));
-        other.tabIndex = active ? 0 : -1;
-      });
-      flowImage.src = button.dataset.image;
-      flowImage.alt = button.dataset.alt;
-      setText('flow-label', button.dataset.label);
-      setText('flow-title', button.dataset.title);
-      setText('flow-description', button.dataset.description);
-      const flowIcon = $('#flow-icon use');
-      if (flowIcon) flowIcon.setAttribute('href', assets + 'icons.svg#' + button.dataset.icon);
-      if (panel) {
-        panel.setAttribute('aria-labelledby', button.id);
-        panel.setAttribute('aria-busy', 'false');
-      }
-    };
-    if (flowImage.getAttribute('src') === button.dataset.image && flowImage.complete && flowImage.naturalWidth) {
-      install();
-      return;
-    }
-    const preload = new Image();
-    preload.onload = install;
-    preload.onerror = () => {
-      if (ticket !== flowRequest) return;
-      if (panel) panel.setAttribute('aria-busy', 'false');
-      setText('flow-description', T('Não foi possível carregar esta tela. Tente novamente ou escolha outra etapa.', 'This screen could not be loaded. Try again or choose another stage.'));
-    };
-    preload.src = button.dataset.image;
+    spots.forEach(spot => observer.observe(spot));
   }
-  flowButtons.forEach((button, index) => {
-    button.disabled = false;
-    button.addEventListener('click', () => selectStep(button));
-    button.addEventListener('keydown', event => {
-      const next = M.nextIndex(index, event.key, flowButtons.length);
-      if (next === null) return;
-      event.preventDefault();
-      selectStep(flowButtons[next]);
-      flowButtons[next].focus();
-    });
-  });
+  if (typeof window.IntersectionObserver === 'function') {
+    const html = doc.documentElement;
+    const buyBar = $('#buy-bar');
+    if (buyBar) {
+      buyBar.hidden = false;
+      html.classList.add('buy-watch');
+      watchSpots('[data-buy-spot]', away => buyBar.classList.toggle('is-visible', away));
+    }
+    if ($('.whats-float')) {
+      html.classList.add('whats-watch');
+      watchSpots('[data-whats-spot]', away => html.classList.toggle('whats-away', away));
+    }
+  }
 
   const dialogTriggers = new Map();
   function openDialog(dialog, trigger) {
