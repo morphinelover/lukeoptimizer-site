@@ -471,10 +471,19 @@
           heading.append(el('h2', '', 'LukeOptimizer ' + version.version), time);
           if (isCurrent) heading.append(el('span', 'news-tag', T('VERSÃO ATUAL', 'CURRENT VERSION')));
           const ul = el('ul');
-          version.notes.split(/\r?\n/).map(line => line.replace(/^[•\-\s]+/, '').trim())
-            .filter(line => line && line !== 'LukeOptimizer ' + version.version).slice(0, 40)
-            .forEach(line => ul.append(el('li', '', line)));
-          article.append(heading, ul);
+          const summary = [];
+          // Linha curta sem pontuação final é o subtítulo de um grupo de notas (por exemplo "Menu").
+          // Só vale quando a versão tem dois ou mais desses subtítulos; senão a linha é um item comum.
+          const short = line => line.length <= 48 && !/[.:;!?)"”]$/.test(line);
+          const lines = version.notes.split(/\r?\n/).map(line => line.replace(/^[•\-\s]+/, '').trim())
+            .filter(line => line && line !== 'LukeOptimizer ' + version.version).slice(0, 40);
+          const grouped = lines.filter(short).length >= 2;
+          const group = line => grouped && short(line);
+          lines.forEach(line => {
+            if (line.startsWith('LukeOptimizer ' + version.version + ' ')) { summary.push(el('p', 'news-summary', line.slice(('LukeOptimizer ' + version.version).length).replace(/^[\s—–-]+/, '').replace(/^./, c => c.toUpperCase()))); return; }
+            ul.append(el('li', group(line) ? 'news-group' : '', line));
+          });
+          article.append(heading, ...summary, ul);
           // The paid edition is downloaded from the order page after payment, not from here.
           return article;
         });
