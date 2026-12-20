@@ -122,8 +122,48 @@
     return { start: start, stop: stop, running: function () { return running; }, busy: function () { return pending !== null; } };
   }
 
+  // Plans from the store (GET /api/v2/ofertas on the license server). The label comes from the
+  // term, not from the name typed in the panel, so both languages read the same; the price and the
+  // per-month figure are only the store's price divided. null: unusable reply (keep the static
+  // list); []: sales closed; otherwise the plans, cheapest first.
+  var UNITS = {
+    minutos: ['minuto', 'minutos', 'minute', 'minutes'], horas: ['hora', 'horas', 'hour', 'hours'],
+    dias: ['dia', 'dias', 'day', 'days'], meses: ['mês', 'meses', 'month', 'months'], anos: ['ano', 'anos', 'year', 'years']
+  };
+  function money(cents, lang) {
+    var text = (cents / 100).toFixed(2);
+    return english(lang) ? 'R$' + text : 'R$ ' + text.replace('.', ',');
+  }
+  function validPlans(data, lang) {
+    if (!data || typeof data !== 'object' || typeof data.ativo !== 'boolean' || !Array.isArray(data.ofertas)) return null;
+    if (!data.ativo) return [];
+    var en = english(lang), plans = [];
+    data.ofertas.slice(0, 20).forEach(function (offer) {
+      if (!offer || typeof offer !== 'object' || offer.moeda !== 'BRL' || !Number.isInteger(offer.centavos)
+        || offer.centavos < 100 || offer.centavos > 10000000) return;
+      var term = offer.duracao, label, monthly = null, short = false;
+      if (term === null) label = en ? 'Lifetime' : 'Vitalício';
+      else if (term && typeof term === 'object' && Object.prototype.hasOwnProperty.call(UNITS, term.unidade)
+        && Number.isInteger(term.quantidade) && term.quantidade >= 1 && term.quantidade <= 43200) {
+        var words = UNITS[term.unidade], one = term.quantidade === 1;
+        label = term.quantidade + ' ' + words[(en ? 2 : 0) + (one ? 0 : 1)];
+        var months = term.unidade === 'meses' ? term.quantidade : term.unidade === 'anos' ? term.quantidade * 12 : 0;
+        if (months >= 2) monthly = Math.round(offer.centavos / months);
+        short = term.unidade === 'minutos' || term.unidade === 'horas';
+      } else return;
+      plans.push({
+        label: label, price: money(offer.centavos, lang), cents: offer.centavos, monthly: monthly !== null,
+        note: monthly !== null ? (en ? 'about ' + money(monthly, lang) + ' a month' : 'equivale a ' + money(monthly, lang) + ' por mês')
+          : short ? (en ? 'to try it out' : 'para experimentar') : ''
+      });
+    });
+    plans.sort(function (a, b) { return a.cents - b.cents; });
+    return plans;
+  }
+
   return Object.freeze({
     nextIndex: nextIndex,
+    validPlans: validPlans,
     validNews: validNews,
     latest: latest,
     validUpdate: validUpdate,

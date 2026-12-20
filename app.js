@@ -387,6 +387,47 @@
     all('[data-release-sha-row]').forEach(row => { row.hidden = false; });
   }).catch(() => { /* The static 9.2.0 link and label remain available. */ });
 
+  // Plans: read from the store itself, so a price changed in the panel shows here too. Without the
+  // server (or with an odd reply) the list written in the page stays.
+  const plansList = $('[data-plans]');
+  const plansFrom = all('[data-plans-from]');
+  if (plansList || plansFrom.length) {
+    fetchJson('https://licencas.lukeoptimizer.online/api/v2/ofertas').then(data => M.validPlans(data, lang)).then(plans => {
+      if (!plans) return;
+      if (!plans.length) {
+        if (plansList) {
+          const closed = doc.createElement('li');
+          closed.className = 'plans-closed';
+          closed.textContent = T('As vendas estão fechadas no momento. Fale com o vendedor no WhatsApp.', 'Sales are closed right now. Talk to the seller on WhatsApp.');
+          plansList.replaceChildren(closed);
+        }
+        plansFrom.forEach(label => { label.textContent = T('Vendas fechadas', 'Sales closed'); });
+        return;
+      }
+      if (plansList) {
+        plansList.replaceChildren(...plans.map(plan => {
+          const row = doc.createElement('li');
+          const name = doc.createElement('span');
+          name.className = 'plan-name';
+          const title = doc.createElement('b');
+          title.textContent = plan.label;
+          name.append(title);
+          if (plan.note) {
+            const note = doc.createElement('small');
+            note.className = plan.monthly ? 'plan-note plan-note-month' : 'plan-note';
+            note.textContent = plan.note;
+            name.append(note);
+          }
+          const price = doc.createElement('strong');
+          price.textContent = plan.price;
+          row.append(name, price);
+          return row;
+        }));
+      }
+      plansFrom.forEach(label => { label.textContent = T('A partir de ', 'From ') + plans[0].price; });
+    }).catch(() => { /* The plans written in the page remain. */ });
+  }
+
   const news = $('#news-list');
   const newsRetry = $('#news-retry');
   const el = (tag, className, text) => {
