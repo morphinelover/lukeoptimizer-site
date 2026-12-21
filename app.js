@@ -1,4 +1,4 @@
-/* LukeOptimizer — reimagined static site. No changes are made to the visitor's PC. */
+/* LukeOptimizer — static site. No changes are made to the visitor's PC. */
 (function () {
   'use strict';
   const M = window.LukeModel;
@@ -12,7 +12,9 @@
   const $ = selector => doc.querySelector(selector);
   const all = selector => Array.from(doc.querySelectorAll(selector));
   const setText = (id, text) => { const element = doc.getElementById(id); if (element) element.textContent = text; };
-  const media = window.matchMedia ? window.matchMedia('(max-width: 800px)') : { matches: false, addEventListener() {} };
+  const query = text => window.matchMedia ? window.matchMedia(text) : { matches: false, addEventListener() {} };
+  const media = query('(max-width: 1000px)');
+  const small = query('(max-width: 640px)');
   setText('year', String(new Date().getFullYear()));
 
   const menu = $('#menu-toggle');
@@ -47,17 +49,27 @@
     else if (media.addListener) media.addListener(() => setMenu(false));
     setMenu(false);
   }
+  // O interruptor do topo é do prova.js. Se ele não carregou, os dois lados ficam à vista.
+  const flip = doc.getElementById('virada');
+  if (flip && flip.dataset && !flip.dataset.state) flip.dataset.state = 'on';
+
+  // Telas do app: no celular, a imagem é um recorte que dá para ler; ampliar abre sempre a tela inteira.
   const image = $('#hero-image');
+  const source = $('#hero-source');
   const tabs = all('[data-shot]');
   let shotRequest = 0;
+  let shown = tabs[0] || null;
+  const shotUrl = tab => (small.matches && tab.dataset.imageSmall) || tab.dataset.image;
   function applyShot(tab) {
     if (!image || !tabs.includes(tab)) return;
     const current = ++shotRequest;
     image.setAttribute('aria-busy', 'true');
     const install = () => {
       if (current !== shotRequest) return;
+      if (source && tab.dataset.imageSmall) source.srcset = tab.dataset.imageSmall;
       image.src = tab.dataset.image;
       image.alt = tab.dataset.alt;
+      shown = tab;
       tabs.forEach(button => {
         const active = button === tab;
         button.setAttribute('aria-selected', String(active));
@@ -66,10 +78,9 @@
       const panel = $('#screen-panel');
       if (panel) panel.setAttribute('aria-labelledby', tab.id);
       setText('shot-caption', tab.dataset.caption);
-      setText('shot-kind', tab.dataset.kind);
       image.setAttribute('aria-busy', 'false');
     };
-    if (image.getAttribute('src') === tab.dataset.image && image.complete && image.naturalWidth) {
+    if (tab === shown && image.complete && image.naturalWidth) {
       install();
       return;
     }
@@ -80,7 +91,7 @@
       image.setAttribute('aria-busy', 'false');
       setText('shot-caption', T('Não foi possível abrir esta tela. Tente outra opção.', 'This screen could not be loaded. Try another option.'));
     };
-    preload.src = tab.dataset.image;
+    preload.src = shotUrl(tab);
   }
   tabs.forEach((tab, index) => {
     tab.disabled = false;
@@ -104,6 +115,37 @@
       tab.focus({ preventScroll: true });
     });
   });
+  // As três partes dos 100 ajustes viram abas. Sem JavaScript, são três blocos seguidos e cada número leva ao seu.
+  const partTabs = all('[data-part-tabs] a');
+  const partPanels = partTabs.map(tab => doc.getElementById((tab.getAttribute('href') || '').slice(1)));
+  if (partTabs.length > 1 && partPanels.every(Boolean)) {
+    const list = partTabs[0].parentElement;
+    const showPart = index => partTabs.forEach((tab, i) => {
+      tab.setAttribute('aria-selected', String(i === index));
+      tab.tabIndex = i === index ? 0 : -1;
+      partPanels[i].hidden = i !== index;
+    });
+    list.setAttribute('role', 'tablist');
+    list.setAttribute('aria-label', T('As três partes dos 100 ajustes', 'The three parts of the 100 settings'));
+    list.parentElement.classList.add('is-tabs');
+    partTabs.forEach((tab, index) => {
+      tab.setAttribute('role', 'tab');
+      tab.setAttribute('aria-controls', partPanels[index].id);
+      partPanels[index].setAttribute('role', 'tabpanel');
+      partPanels[index].setAttribute('aria-labelledby', tab.id);
+      tab.addEventListener('click', event => { event.preventDefault(); showPart(index); });
+      tab.addEventListener('keydown', event => {
+        if (event.key === ' ' || event.key === 'Enter') { event.preventDefault(); showPart(index); return; }
+        const next = M.nextIndex(index, event.key, partTabs.length);
+        if (next === null) return;
+        event.preventDefault();
+        showPart(next);
+        partTabs[next].focus();
+      });
+    });
+    showPart(0);
+  }
+
   // Botões que acompanham a rolagem: a barra de compra do celular (o CSS só a mostra até 800 px)
   // aparece quando nenhum ponto de compra está à vista (os botões do topo, o cartão de preço e o
   // fecho), e o botão flutuante do WhatsApp (só no computador) quando nenhum outro botão do
@@ -157,7 +199,7 @@
     button.addEventListener('click', () => {
       const target = $('#zoom-image');
       if (!target) return;
-      target.src = image.currentSrc || image.src;
+      target.src = shown ? shown.dataset.image : image.src;
       target.alt = image.alt;
       openDialog(zoom, button);
     });
@@ -385,57 +427,49 @@
     if (info.url) all('[data-release-download]').forEach(link => { link.href = info.url; });
     all('[data-release-sha]').forEach(code => { code.textContent = info.sha256; });
     all('[data-release-sha-row]').forEach(row => { row.hidden = false; });
-  }).catch(() => { /* The static 9.2.0 link and label remain available. */ });
+  }).catch(() => { /* The version written in the page remains. */ });
 
   // Plans: read from the store itself, so a price changed in the panel shows here too. Without the
-  // server (or with an odd reply) the list written in the page stays.
+  // server (or with an odd reply) the list written in the page stays. Each card opens the store with
+  // its plan already chosen (?plano=); the store ignores a plan that is no longer on sale.
+  const SHOP = 'https://licencas.lukeoptimizer.online/comprar';
   const plansList = $('[data-plans]');
   const plansFrom = all('[data-plans-from]');
+  const node = (tag, className, text) => {
+    const element = doc.createElement(tag);
+    if (className) element.className = className;
+    if (text != null) element.textContent = text;
+    return element;
+  };
+  function planCard(plan) {
+    const row = node('li', plan.tag ? 'is-best' : '');
+    const card = node('a', 'plan');
+    card.href = SHOP + (plan.code ? '?plano=' + plan.code : '');
+    const name = node('span', 'plan-name');
+    name.append(node('b', '', plan.label));
+    if (plan.tag) name.append(node('em', 'plan-tag', plan.tag));
+    card.append(name, node('strong', '', plan.price), node('small', 'plan-note', plan.note));
+    if (plan.save) card.append(node('small', 'plan-save', plan.save));
+    card.append(node('span', 'plan-go', T('Comprar', 'Buy')));
+    row.append(card);
+    return row;
+  }
   if (plansList || plansFrom.length) {
     fetchJson('https://licencas.lukeoptimizer.online/api/v2/ofertas').then(data => M.validPlans(data, lang)).then(plans => {
       if (!plans) return;
       if (!plans.length) {
-        if (plansList) {
-          const closed = doc.createElement('li');
-          closed.className = 'plans-closed';
-          closed.textContent = T('As vendas estão fechadas no momento. Fale com o vendedor no WhatsApp.', 'Sales are closed right now. Talk to the seller on WhatsApp.');
-          plansList.replaceChildren(closed);
-        }
-        plansFrom.forEach(label => { label.textContent = T('Vendas fechadas', 'Sales closed'); });
+        if (plansList) plansList.replaceChildren(node('li', 'plans-closed', T('As vendas estão fechadas no momento. Fale com o vendedor no WhatsApp.', 'Sales are closed right now. Talk to the seller on WhatsApp.')));
+        // Sem venda, some também o resto da frase ("no Pix, chave na hora").
+        plansFrom.forEach(label => { label.textContent = T('Vendas fechadas no momento.', 'Sales are closed right now.'); label.parentElement.replaceChildren(label); });
         return;
       }
-      if (plansList) {
-        plansList.replaceChildren(...plans.map(plan => {
-          const row = doc.createElement('li');
-          const name = doc.createElement('span');
-          name.className = 'plan-name';
-          const title = doc.createElement('b');
-          title.textContent = plan.label;
-          name.append(title);
-          if (plan.note) {
-            const note = doc.createElement('small');
-            note.className = plan.monthly ? 'plan-note plan-note-month' : 'plan-note';
-            note.textContent = plan.note;
-            name.append(note);
-          }
-          const price = doc.createElement('strong');
-          price.textContent = plan.price;
-          row.append(name, price);
-          return row;
-        }));
-      }
+      if (plansList) plansList.replaceChildren(...plans.map(planCard));
       plansFrom.forEach(label => { label.textContent = T('A partir de ', 'From ') + plans[0].price; });
     }).catch(() => { /* The plans written in the page remain. */ });
   }
 
   const news = $('#news-list');
   const newsRetry = $('#news-retry');
-  const el = (tag, className, text) => {
-    const element = doc.createElement(tag);
-    if (className) element.className = className;
-    if (text != null) element.textContent = text;
-    return element;
-  };
   if (news) {
     let newsRequest = 0;
     let rendered = false;
@@ -449,15 +483,17 @@
         if (ticket !== newsRequest) return;
         const current = result.current;
         const ordered = current ? [current, ...result.versions.filter(version => version.version !== current.version)] : result.versions;
-        const entries = ordered.map(version => {
+        // Só a versão mais nova já vem aberta; as anteriores abrem com um clique.
+        const entries = ordered.map((version, index) => {
           const isCurrent = !!current && version.version === current.version;
-          const article = el('article', 'news-item' + (isCurrent ? ' latest' : ''));
-          const heading = el('header');
-          const time = el('time', '', fmt.format(new Date(version.timestamp * 1000)));
+          const open = index === 0;
+          const entry = node(open ? 'article' : 'details', open ? 'news-item' : 'news-old');
+          const heading = node(open ? 'header' : 'summary');
+          const time = node('time', '', fmt.format(new Date(version.timestamp * 1000)));
           time.dateTime = new Date(version.timestamp * 1000).toISOString();
-          heading.append(el('h2', '', 'LukeOptimizer ' + version.version), time);
-          if (isCurrent) heading.append(el('span', 'news-tag', T('VERSÃO ATUAL', 'CURRENT VERSION')));
-          const ul = el('ul');
+          heading.append(node(open ? 'h2' : 'h3', '', 'LukeOptimizer ' + version.version), time);
+          if (isCurrent) heading.append(node('span', 'news-tag', T('Versão atual', 'Current version')));
+          const ul = node('ul');
           const summary = [];
           // Linha curta sem pontuação final é o subtítulo de um grupo de notas (por exemplo "Menu").
           // Só vale quando a versão tem dois ou mais desses subtítulos; senão a linha é um item comum.
@@ -467,19 +503,25 @@
           const grouped = lines.filter(short).length >= 2;
           const group = line => grouped && short(line);
           lines.forEach(line => {
-            if (line.startsWith('LukeOptimizer ' + version.version + ' ')) { summary.push(el('p', 'news-summary', line.slice(('LukeOptimizer ' + version.version).length).replace(/^[\s—–-]+/, '').replace(/^./, c => c.toUpperCase()))); return; }
-            ul.append(el('li', group(line) ? 'news-group' : '', line));
+            if (line.startsWith('LukeOptimizer ' + version.version + ' ')) { summary.push(node(open ? 'p' : 'span', 'news-summary', line.slice(('LukeOptimizer ' + version.version).length).replace(/^[\s—–-]+/, '').replace(/^./, c => c.toUpperCase()))); return; }
+            ul.append(node('li', group(line) ? 'news-group' : '', line));
           });
-          article.append(heading, ...summary, ul);
           // The paid edition is downloaded from the order page after payment, not from here.
-          return article;
+          if (open) entry.append(heading, ...summary, ul);
+          else { heading.append(...summary); entry.append(heading, ul); }
+          return entry;
         });
+        if (entries.length > 1) entries.splice(1, 0, node('h2', 'news-before', T('Versões anteriores', 'Previous releases')));
         news.replaceChildren(...entries);
         rendered = true;
         if (newsRetry) newsRetry.hidden = true;
       } catch {
         if (ticket !== newsRequest) return;
-        if (!rendered) news.replaceChildren(el('p', 'news-empty', T('Não foi possível carregar as novidades. Você pode tentar novamente.', 'Release notes could not be loaded. You can try again.')));
+        if (!rendered) {
+          const failure = node('p', 'news-empty', T('Não foi possível carregar as novidades. Você pode tentar novamente.', 'Release notes could not be loaded. You can try again.'));
+          failure.setAttribute('role', 'alert');
+          news.replaceChildren(failure);
+        }
         if (newsRetry) newsRetry.hidden = false;
       } finally {
         if (ticket === newsRequest) {

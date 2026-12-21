@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d0e10">
 <meta name="luke-design" content="grafite-11.0">
-<title>Novidades — LukeOptimizer</title>
-<meta name="description" content="Acompanhe o que mudou no LukeOptimizer: novos recursos, melhorias e correções. As notas vêm do registro oficial de versões.">
+<title>Novidades do LukeOptimizer</title>
+<meta name="description" content="O que mudou em cada versão do LukeOptimizer: novos recursos, melhorias e correções, do registro oficial de versões.">
 <link rel="canonical" href="https://lukeoptimizer.online/novidades.html">
 <link rel="alternate" hreflang="pt-BR" href="https://lukeoptimizer.online/novidades.html">
 <link rel="alternate" hreflang="en" href="https://lukeoptimizer.online/en/novidades.html">
@@ -16,18 +16,18 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="LukeOptimizer">
 <meta property="og:locale" content="pt_BR">
-<meta property="og:title" content="Novidades — LukeOptimizer">
-<meta property="og:description" content="Acompanhe o que mudou no LukeOptimizer: novos recursos, melhorias e correções. As notas vêm do registro oficial de versões.">
+<meta property="og:title" content="Novidades do LukeOptimizer">
+<meta property="og:description" content="O que mudou em cada versão do LukeOptimizer: novos recursos, melhorias e correções, do registro oficial de versões.">
 <meta property="og:url" content="https://lukeoptimizer.online/novidades.html">
-<meta property="og:image" content="https://lukeoptimizer.online/assets/og.jpg?v=20261219">
+<meta property="og:image" content="https://lukeoptimizer.online/assets/og.jpg?v=20261221">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="LukeOptimizer: otimize o Windows para jogos e desfaça quando quiser. Ao lado, a tela inicial do app.">
+<meta property="og:image:alt" content="Tire o freio do seu PC. Ao lado, um interruptor ligado e a lista do que muda: menus de 400 ms para 0 ms, mouse sem aceleração, energia em Desempenho Máximo.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="assets/manrope-800.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="pro.css?v=20261220-1">
-<script src="model.js?v=20261220-1" defer></script>
-<script src="app.js?v=20261220-1" defer></script>
+<link rel="stylesheet" href="pro.css?v=20261221-1">
+<script src="model.js?v=20261221-1" defer></script>
+<script src="app.js?v=20261221-1" defer></script>
 <noscript><style>.news-list{display:none}</style></noscript>
 </head>
 <body class="news-page">
@@ -36,8 +36,9 @@
  <div class="wrap header-inner">
   <a class="brand" href="./" aria-label="LukeOptimizer, início"><img src="assets/luke-symbol-128.png" width="30" height="30" alt=""><span>Luke<span>Optimizer</span></span></a>
   <nav class="nav-links" id="main-nav" aria-label="Navegação principal">
-   <a href="./#recursos">Recursos</a>
-   <a href="./#como-funciona">Como funciona</a>
+   <a href="./#teste">Teste seu PC</a>
+   <a href="./#aplicativo">O app</a>
+   <a href="./#recursos">O que muda</a>
    <a href="./#seguranca">Segurança</a>
    <a href="./#baixar">Preço</a>
    <a href="./#duvidas">Dúvidas</a>
@@ -45,34 +46,50 @@
    <a href="novidades.html" aria-current="page">Novidades</a>
   </nav>
   <div class="header-actions">
-   <a class="language-link" href="en/novidades.html" lang="en" hreflang="en" aria-label="English version">EN</a>
-   <a class="button button-primary button-small" href="https://licencas.lukeoptimizer.online/comprar">Comprar</a>
+   <a class="language-link" href="en/novidades.html" lang="en" hreflang="en" aria-label="EN: English version">EN</a>
+   <a class="button button-primary button-small" href="./#baixar">Comprar</a>
    <button class="menu-toggle" id="menu-toggle" type="button" aria-controls="main-nav" aria-expanded="false" aria-label="Abrir menu" hidden><i></i><i></i></button>
   </div>
  </div>
 </header>
-<main class="wrap news-main" id="conteudo">
- <div class="news-intro"><a class="text-link" href="./">← Voltar ao site</a><p class="eyebrow">Novidades</p><h1>O que mudou em cada versão</h1><p>Novos recursos, melhorias e correções do LukeOptimizer. As notas vêm do registro oficial de versões, o mesmo que o app lê.</p></div>
- <div class="news-list" id="news-list" aria-live="polite" aria-busy="true"><p class="news-empty">Carregando as novidades…</p></div>
+<main id="conteudo">
+<div class="wrap news-main">
+ <div class="news-intro"><h1>O que mudou em cada versão</h1><p>As notas vêm do registro oficial de versões, o mesmo que o app lê.</p></div>
+ <div class="news-list" id="news-list" aria-busy="true"><p class="news-empty">Carregando as novidades…</p></div>
  <button type="button" class="button button-ghost news-retry" id="news-retry" aria-controls="news-list" hidden>Tentar novamente</button>
  <noscript><p class="news-empty">Ative o JavaScript para carregar as notas oficiais das versões.</p></noscript>
+</div>
+
+<section class="closing" aria-labelledby="closing-title">
+ <div class="wrap">
+  <div class="closing-card">
+   <span class="closing-cut" aria-hidden="true"></span>
+   <h2 id="closing-title">Seu PC aguenta mais do que o Windows deixa.</h2>
+   <p>Pague no Pix, cole a chave e veja a lista do seu PC em minutos.</p>
+   <div class="closing-actions" data-buy-spot data-whats-spot>
+    <a class="button button-dark button-large" href="./#baixar">Escolher meu plano<svg aria-hidden="true"><use href="assets/icons.svg#arrow-right"/></svg></a>
+    <a class="button button-line button-large" href="https://wa.me/5551992776381?text=Ol%C3%A1%21%20Tenho%20uma%20d%C3%BAvida%20sobre%20o%20LukeOptimizer." target="_blank" rel="noopener"><svg aria-hidden="true"><use href="assets/icons.svg#whatsapp"/></svg>Falar no WhatsApp</a>
+   </div>
+  </div>
+ </div>
+</section>
 </main>
 <footer class="site-footer">
  <div class="wrap">
   <div class="footer-grid">
-   <div class="footer-brand"><a class="brand" href="./"><img src="assets/luke-symbol-128.png" width="30" height="30" alt=""><span>Luke<span>Optimizer</span></span></a><p>Otimizador de Windows 10 e 11 para jogos, feito no Brasil. Cada ajuste com desfazer.</p><a class="footer-whats" href="https://wa.me/5551992776381?text=Ol%C3%A1%21%20Tenho%20uma%20d%C3%BAvida%20sobre%20o%20LukeOptimizer." target="_blank" rel="noopener"><svg aria-hidden="true"><use href="assets/icons.svg#whatsapp"/></svg><span>WhatsApp do vendedor: <span class="tel">(51) 99277-6381</span></span></a></div>
-   <nav aria-labelledby="footer-produto"><h2 id="footer-produto">Produto</h2><ul><li><a href="./#recursos">Recursos</a></li><li><a href="./#como-funciona">Como funciona</a></li><li><a href="./#seguranca">Segurança</a></li><li><a href="novidades.html">Novidades</a></li></ul></nav>
-   <nav aria-labelledby="footer-compra"><h2 id="footer-compra">Compra</h2><ul><li><a href="./#baixar">Preço</a></li><li><a href="https://licencas.lukeoptimizer.online/comprar">Comprar ou renovar</a></li><li><a href="./#apoiar" data-pix-link hidden>Apoiar</a></li></ul></nav>
+   <div class="footer-brand"><a class="brand" href="./"><img src="assets/luke-symbol-128.png" width="30" height="30" alt=""><span>Luke<span>Optimizer</span></span></a><p>Otimizador de Windows 10 e 11 para jogos, feito no Brasil.</p><a class="footer-whats" href="https://wa.me/5551992776381?text=Ol%C3%A1%21%20Tenho%20uma%20d%C3%BAvida%20sobre%20o%20LukeOptimizer." target="_blank" rel="noopener"><svg aria-hidden="true"><use href="assets/icons.svg#whatsapp"/></svg><span>WhatsApp do vendedor: <span class="tel">(51) 99277-6381</span></span></a></div>
+   <nav aria-labelledby="footer-produto"><h2 id="footer-produto">Produto</h2><ul><li><a href="./#teste">Teste seu PC</a></li><li><a href="./#recursos">O que muda</a></li><li><a href="./#como-funciona">Como funciona</a></li><li><a href="./#seguranca">Segurança</a></li><li><a href="novidades.html">Novidades</a></li></ul></nav>
+   <nav aria-labelledby="footer-compra"><h2 id="footer-compra">Compra</h2><ul><li><a href="./#baixar">Planos e preços</a></li><li><a href="https://licencas.lukeoptimizer.online/comprar">Comprar ou renovar</a></li><li><a href="./#apoiar" data-pix-link hidden>Apoiar</a></li></ul></nav>
    <nav aria-labelledby="footer-ajuda"><h2 id="footer-ajuda">Ajuda</h2><ul><li><a href="./#duvidas">Dúvidas</a></li><li><a href="https://wa.me/5551992776381?text=Ol%C3%A1%21%20Tenho%20uma%20d%C3%BAvida%20sobre%20o%20LukeOptimizer." target="_blank" rel="noopener">Falar no WhatsApp</a></li><li><a href="en/novidades.html" lang="en" hreflang="en">English</a></li></ul></nav>
   </div>
   <div class="footer-bottom"><p>Aplicativo independente. Windows é marca da Microsoft. Recursos e sensores conforme o computador.</p><span>© <span id="year">2026</span> LukeOptimizer</span></div>
  </div>
+ <a class="whats-float" href="https://wa.me/5551992776381?text=Ol%C3%A1%21%20Tenho%20uma%20d%C3%BAvida%20sobre%20o%20LukeOptimizer." target="_blank" rel="noopener" aria-label="Dúvidas? WhatsApp: fale com o vendedor"><svg aria-hidden="true"><use href="assets/icons.svg#whatsapp"/></svg><span>Dúvidas? WhatsApp</span></a>
 </footer>
-<a class="whats-float" href="https://wa.me/5551992776381?text=Ol%C3%A1%21%20Tenho%20uma%20d%C3%BAvida%20sobre%20o%20LukeOptimizer." target="_blank" rel="noopener" aria-label="Dúvidas? Fale com o vendedor no WhatsApp"><svg aria-hidden="true"><use href="assets/icons.svg#whatsapp"/></svg><span>Dúvidas? WhatsApp</span></a>
 <aside class="buy-bar" id="buy-bar" aria-label="Compra rápida" hidden>
- <p class="buy-bar-price"><b data-plans-from>A partir de R$ 19,90</b><span>planos por Pix</span></p>
+ <p class="buy-bar-price"><b data-plans-from>A partir de R$ 34,90</b><span>no Pix, chave na hora</span></p>
  <a class="buy-bar-whats" href="https://wa.me/5551992776381?text=Ol%C3%A1%21%20Quero%20comprar%20o%20LukeOptimizer%20e%20tenho%20uma%20d%C3%BAvida." target="_blank" rel="noopener" aria-label="Falar com o vendedor no WhatsApp"><svg aria-hidden="true"><use href="assets/icons.svg#whatsapp"/></svg></a>
- <a class="button button-primary" href="https://licencas.lukeoptimizer.online/comprar">Comprar</a>
+ <a class="button button-primary" href="./#baixar">Ver planos</a>
 </aside>
 </body>
 </html>

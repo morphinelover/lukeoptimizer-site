@@ -123,9 +123,11 @@
   }
 
   // Plans from the store (GET /api/v2/ofertas on the license server). The label comes from the
-  // term, not from the name typed in the panel, so both languages read the same; the price and the
-  // per-month figure are only the store's price divided. null: unusable reply (keep the static
-  // list); []: sales closed; otherwise the plans, cheapest first.
+  // term, not from the name typed in the panel, so both languages read the same; the per-month
+  // figure is only the store's price divided, and the saving compares it with the 1-month plan on
+  // sale (same rule as the store: whole months only, rounded down). code opens the store with the
+  // plan already chosen. null: unusable reply (keep the static list); []: sales closed; otherwise
+  // the plans, cheapest first.
   var UNITS = {
     minutos: ['minuto', 'minutos', 'minute', 'minutes'], horas: ['hora', 'horas', 'hour', 'hours'],
     dias: ['dia', 'dias', 'day', 'days'], meses: ['mês', 'meses', 'month', 'months'], anos: ['ano', 'anos', 'year', 'years']
@@ -137,33 +139,62 @@
   function validPlans(data, lang) {
     if (!data || typeof data !== 'object' || typeof data.ativo !== 'boolean' || !Array.isArray(data.ofertas)) return null;
     if (!data.ativo) return [];
-    var en = english(lang), plans = [];
+    var en = english(lang), plans = [], single = null, best = null, compared = 0;
     data.ofertas.slice(0, 20).forEach(function (offer) {
       if (!offer || typeof offer !== 'object' || offer.moeda !== 'BRL' || !Number.isInteger(offer.centavos)
         || offer.centavos < 100 || offer.centavos > 10000000) return;
-      var term = offer.duracao, label, monthly = null, short = false;
-      if (term === null) label = en ? 'Lifetime' : 'Vitalício';
-      else if (term && typeof term === 'object' && Object.prototype.hasOwnProperty.call(UNITS, term.unidade)
+      var term = offer.duracao, label, note, months = 0;
+      if (term === null) {
+        label = en ? 'Lifetime' : 'Vitalício';
+        note = en ? 'pay once, never renew' : 'paga uma vez e não renova';
+      } else if (term && typeof term === 'object' && Object.prototype.hasOwnProperty.call(UNITS, term.unidade)
         && Number.isInteger(term.quantidade) && term.quantidade >= 1 && term.quantidade <= 43200) {
         var words = UNITS[term.unidade], one = term.quantidade === 1;
         label = term.quantidade + ' ' + words[(en ? 2 : 0) + (one ? 0 : 1)];
-        var months = term.unidade === 'meses' ? term.quantidade : term.unidade === 'anos' ? term.quantidade * 12 : 0;
-        if (months >= 2) monthly = Math.round(offer.centavos / months);
-        short = term.unidade === 'minutos' || term.unidade === 'horas';
+        months = term.unidade === 'meses' ? term.quantidade : term.unidade === 'anos' ? term.quantidade * 12 : 0;
+        note = months === 1 ? (en ? 'to pay month by month' : 'para pagar mês a mês')
+          : term.unidade === 'dias' ? (en ? 'to get to know the app' : 'para conhecer o app') : (en ? 'to try it out' : 'para experimentar');
       } else return;
       plans.push({
-        label: label, price: money(offer.centavos, lang), cents: offer.centavos, monthly: monthly !== null,
-        note: monthly !== null ? (en ? 'about ' + money(monthly, lang) + ' a month' : 'equivale a ' + money(monthly, lang) + ' por mês')
-          : short ? (en ? 'to try it out' : 'para experimentar') : ''
+        code: typeof offer.codigo === 'string' && /^[a-z0-9][a-z0-9-]{1,39}$/.test(offer.codigo) ? offer.codigo : '',
+        label: label, price: money(offer.centavos, lang), cents: offer.centavos,
+        month: months >= 2 ? Math.round(offer.centavos / months) : null, note: note, save: '', tag: ''
       });
+      if (months === 1 && (single === null || offer.centavos < single)) single = offer.centavos;
     });
+    plans.forEach(function (plan) {
+      if (plan.month === null) return;
+      compared += 1;
+      plan.note = money(plan.month, lang) + (en ? ' a month' : ' por mês');
+      var percent = single === null ? 0 : Math.floor((1 - plan.month / single) * 100);
+      if (percent >= 1) plan.save = (en ? 'save ' : 'economia de ') + percent + '%';
+      if (best === null || plan.month < best.month) best = plan;
+    });
+    if (best && (compared >= 2 || (single !== null && best.month < single))) best.tag = en ? 'Lowest price per month' : 'Menor preço por mês';
     plans.sort(function (a, b) { return a.cents - b.cents; });
     return plans;
+  }
+
+  // Images per second the browser gets from the monitor, from requestAnimationFrame timestamps (ms).
+  // The median gap throws away dropped frames and pauses; the rest is averaged and, when it is
+  // within 3.5% of a rate monitors are sold with (59.94 → 60, 143.9 → 144), that rate is used.
+  var RATES = [24, 25, 30, 48, 50, 60, 72, 75, 85, 90, 100, 120, 144, 160, 165, 170, 175, 180, 200, 240, 280, 300, 360, 390, 480, 500, 540];
+  function refreshRate(stamps) {
+    if (!Array.isArray(stamps)) return 0;
+    var gaps = [];
+    for (var i = 1; i < stamps.length; i++) if (stamps[i] - stamps[i - 1] > 0) gaps.push(stamps[i] - stamps[i - 1]);
+    if (gaps.length < 10) return 0;
+    var sorted = gaps.slice().sort(function (a, b) { return a - b; }), middle = sorted[sorted.length >> 1];
+    var near = gaps.filter(function (gap) { return Math.abs(gap - middle) <= middle * 0.25; });
+    var value = 1000 * near.length / near.reduce(function (sum, gap) { return sum + gap; }, 0);
+    var known = RATES.reduce(function (best, rate) { return Math.abs(rate - value) < Math.abs(best - value) ? rate : best; });
+    return Math.abs(known - value) <= known * 0.035 ? known : Math.round(value);
   }
 
   return Object.freeze({
     nextIndex: nextIndex,
     validPlans: validPlans,
+    refreshRate: refreshRate,
     validNews: validNews,
     latest: latest,
     validUpdate: validUpdate,
