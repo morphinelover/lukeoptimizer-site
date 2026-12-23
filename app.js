@@ -417,7 +417,8 @@
       const data = await fetchJson(assets + 'releases.json');
       const versions = M.validNews(data, lang);
       if (!versions.length) throw new Error('No releases');
-      return { versions, current: M.latest(data, lang) };
+      // Paid releases have no public download URL. The dated news is already sorted.
+      return { versions, current: M.latest(data, lang) || versions[0] };
     })();
     return releasesPromise;
   }
